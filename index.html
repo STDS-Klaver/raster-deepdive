@@ -208,7 +208,7 @@ Die folgenden Objekte sind maskiert von 'package:terra':
 <span id="cb13-34"><a href="#cb13-34" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb13-35"><a href="#cb13-35" aria-hidden="true" tabindex="-1"></a><span class="fu">toc</span>(<span class="at">log =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Analysis with terra: 14.2 sec elapsed</code></pre>
+<pre><code>Analysis with terra: 23.14 sec elapsed</code></pre>
 </div>
 </div>
 </section>
@@ -360,16 +360,16 @@ Die folgenden Objekte sind maskiert von 'package:terra':
 <span id="cb22-20"><a href="#cb22-20" aria-hidden="true" tabindex="-1"></a><span class="co"># Stop the stats timer</span></span>
 <span id="cb22-21"><a href="#cb22-21" aria-hidden="true" tabindex="-1"></a><span class="fu">toc</span>(<span class="at">log =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Analysis with gdal: 73.45 sec elapsed</code></pre>
+<pre><code>Analysis with gdal: 118.72 sec elapsed</code></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="co"># View full log</span></span>
 <span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tic.log</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[[1]]
-[1] "Analysis with terra: 14.2 sec elapsed"
+[1] "Analysis with terra: 23.14 sec elapsed"
 
 [[2]]
-[1] "Analysis with gdal: 73.45 sec elapsed"</code></pre>
+[1] "Analysis with gdal: 118.72 sec elapsed"</code></pre>
 </div>
 </div>
 <section id="visualizations-1" class="level3">
@@ -450,7 +450,8 @@ Die folgenden Objekte sind maskiert von 'package:terra':
 <section id="discussion-1" class="level3">
 <h3 class="anchored" data-anchor-id="discussion-1">Discussion</h3>
 <p>I must admit that I am unsure whether my code solves the tasks as intended, although I got the same results as for the vector deep dive. I encountered many time-consuming issues with the bash chunks and GDAL and therefore had stitch together my code from various trials and AI help, so I am also unsure if the time measurements are actually correct and comparable to the other approaches.</p>
-<p>Surprisingly, the GDAL approach is slower than the raster-based approach with terra. I expected GDAL to be the fastest, however it turns out the rasterization step with GDAL was actually quite time consuming compared to the rasterization with terra. Maybe this is because with my terra approach I just load the data in my RAM and compute the rasterization there, while the GDAL approach had to read the data from the disk and safe the rasterized version on the disk again. The final results are basically the same, although some percentage values seem to differ by 0.1 percentage points, which is likely due to small differences in how the rasterization is done between GDAL and terra or maybe some small rounding differences. Still, GDAL was much faster than the two vector based approaches from the vector-deepdive. Overall, for this specific task, the raster-based approach with terra seems to be the most efficient and straightforward way to calculate the percentage of forest cover per canton.</p>
+<p>Surprisingly, the GDAL approach is slower than the raster-based approach with terra. I expected GDAL to be the fastest, however it turns out the rasterization step with GDAL was actually quite time consuming compared to the rasterization with terra. Maybe this is because with my terra approach I just load the data in my RAM and compute the rasterization there, while the GDAL approach had to read the data from the disk and safe the rasterized version on the disk again.</p>
+<p>The final results are basically the same, although some percentage values seem to differ by 0.1 percentage points, which is likely due to small differences in how the rasterization is done between GDAL and terra or maybe some small rounding differences. Still, GDAL was much faster than the two vector based approaches from the vector-deepdive. Overall, for this specific task, the raster-based approach with terra seems to be the most efficient and straightforward way to calculate the percentage of forest cover per canton.</p>
 </section>
 </section>
 <section id="use-of-ai" class="level2">
