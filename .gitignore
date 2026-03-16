@@ -1,0 +1,11 @@
+# Ignore data files
+/data
+/.quarto/
+**/*.quarto_ipynb
+
+# Ignore R data files and history
+*.RData
+.Rhistory
+
+# Ingore .tif files
+*.tif

@@ -1,0 +1,64 @@
+
+
+processing file: index.qmd
+1/16                  
+2/16 [unnamed-chunk-1]
+3/16                  
+4/16 [unnamed-chunk-2]
+5/16                  
+6/16 [unnamed-chunk-3]
+7/16 [unnamed-chunk-4]
+8/16                  
+9/16 [unnamed-chunk-5]
+10/16                  
+11/16 [unnamed-chunk-6]
+running: bash  -c "gdalinfo --help-general"
+12/16                  
+13/16 [unnamed-chunk-7]
+running: bash  -c "# Rasterize cantons
+gdal_rasterize -l tlm_kantonsgebiet -a KANTONSNUMMER -tr 100 100 -tap -a_nodata 0 data/swissBOUNDARIES3D_1_5_LV95_LN02.gpkg cantons_gdal.tif
+
+# Rasterize forests
+gdal_rasterize -l tlm_bb_bodenbedeckung -where \"objektart IN ('Wald', 'Gebueschwald', 'Wald offen')\" -burn 1 -tr 100 100 -tap -a_nodata 0 data/SWISSTLM3D_2025.gpkg forests_gdal.tif"
+14/16                  
+15/16 [unnamed-chunk-8]
+Error in `select()`:
+! Can't select columns that don't exist.
+Ô£û Column `KANTONSNUMMER` doesn't exist.
+Backtrace:
+     Ôûå
+  1. Ôö£ÔöÇdplyr::distinct(...)
+  2. Ôö£ÔöÇdplyr::select(...)
+  3. Ôö£ÔöÇdplyr:::select.data.frame(...)
+  4. Ôöé ÔööÔöÇtidyselect::eval_select(expr(c(...)), data = .data, error_call = error_call)
+  5. Ôöé   ÔööÔöÇtidyselect:::eval_select_impl(...)
+  6. Ôöé     Ôö£ÔöÇtidyselect:::with_subscript_errors(...)
+  7. Ôöé     Ôöé ÔööÔöÇbase::withCallingHandlers(...)
+  8. Ôöé     ÔööÔöÇtidyselect:::vars_select_eval(...)
+  9. Ôöé       ÔööÔöÇtidyselect:::walk_data_tree(expr, data_mask, context_mask)
+ 10. Ôöé         ÔööÔöÇtidyselect:::eval_c(expr, data_mask, context_mask)
+ 11. Ôöé           ÔööÔöÇtidyselect:::reduce_sels(node, data_mask, context_mask, init = init)
+ 12. Ôöé             ÔööÔöÇtidyselect:::walk_data_tree(new, data_mask, context_mask)
+ 13. Ôöé               ÔööÔöÇtidyselect:::as_indices_sel_impl(...)
+ 14. Ôöé                 ÔööÔöÇtidyselect:::as_indices_impl(...)
+ 15. Ôöé                   ÔööÔöÇtidyselect:::chr_as_locations(x, vars, call = call, arg = arg)
+ 16. Ôöé                     ÔööÔöÇvctrs::vec_as_location(...)
+ 17. ÔööÔöÇvctrs (local) `<fn>`()
+ 18.   ÔööÔöÇvctrs:::stop_subscript_oob(...)
+ 19.     ÔööÔöÇvctrs:::stop_subscript(...)
+ 20.       ÔööÔöÇrlang::abort(...)
+
+Quitting from index.qmd:155-193 [unnamed-chunk-8]
+Execution halted
+WARN: Should not have arrived here:
+ERROR: [non-error-thrown] undefined
+
+Stack trace:
+    at _Command.handleError (file:///C:/Users/flori/AppData/Local/Programs/Quarto/bin/quarto.js:10032:117)
+    at _Command.parseCommand (file:///C:/Users/flori/AppData/Local/Programs/Quarto/bin/quarto.js:9719:12)
+    at eventLoopTick (ext:core/01_core.js:178:7)
+    at async quarto (file:///C:/Users/flori/AppData/Local/Programs/Quarto/bin/quarto.js:175522:5)
+    at async file:///C:/Users/flori/AppData/Local/Programs/Quarto/bin/quarto.js:175550:5
+    at async file:///C:/Users/flori/AppData/Local/Programs/Quarto/bin/quarto.js:175405:14
+    at async mainRunner (file:///C:/Users/flori/AppData/Local/Programs/Quarto/bin/quarto.js:175407:5)
+    at async file:///C:/Users/flori/AppData/Local/Programs/Quarto/bin/quarto.js:175543:3

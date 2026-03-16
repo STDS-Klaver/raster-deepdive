@@ -1,0 +1,281 @@
+---
+title: "Raster Deepdive"
+author: "Florian Klaver"
+engine: knitr
+---
+
+# Solutions for Raster Deepdive
+
+In this document, I solve the tasks for *raster deepdive* of the course *Spatiotemporal Datascience*.
+
+## Task 1
+1. Redo Task 1 from Vector Deepdive (calculate the percentage of forest per canton). However, this time use the R package terra to to the processing.  
+2. Again, use the R package tictoc to measure the execute time of each step in the process.  
+
+
+### Preparation
+```{r}
+setwd("C:/Workspace/ZHAW/6_Semester/STDS/raster-deepdive")
+
+# Load necessary libraries
+library(terra)
+library(tidyverse)
+library(tictoc)
+
+# Define file paths
+path_boundaries <- "data/swissBOUNDARIES3D_1_5_LV95_LN02.gpkg"
+path_tlm3d <- "data/SWISSTLM3D_2025.gpkg"
+```
+
+### Analysis
+```{r}
+# Start timer
+tic("Analysis with terra")
+
+
+## Load data
+cantons_v <- vect(path_boundaries, layer = "tlm_kantonsgebiet")
+landcover_v <- vect(path_tlm3d, layer = "tlm_bb_bodenbedeckung")
+forests_v <- landcover_v[landcover_v$objektart %in% c("Wald", "Gebueschwald", "Wald offen"), ]
+
+## Since this week the focus is on rasters, raterize the datasets
+# Create a blank raster based on the extent of Switzerland
+r_template <- rast(cantons_v, resolution = 100)
+
+# Rasterize cantons based on their names to create a categorical raster
+cantons_r <- rasterize(cantons_v, r_template, field = "name")
+
+# Rasterize forests (1 = forest, 0 = background/no forest)
+forests_v$is_forest <- 1
+forests_r <- rasterize(forests_v, r_template, field = "is_forest", background = 0)
+
+# Mask out anything outside the Swiss border so non-Swiss background pixels become NA
+forests_r <- mask(forests_r, cantons_r)
+
+
+## Pixel statistics
+# Count total pixels per canton
+canton_freq <- freq(cantons_r) |> 
+  rename(name = value, total_pixels = count) |>
+  select(name, total_pixels)
+
+# Sum the forest pixels (which hold a value of 1) per canton
+forest_zonal <- zonal(forests_r, cantons_r, fun = "sum", na.rm = TRUE)
+
+# Join and calculate the percentage of forest pixels vs total pixels
+cantons_result <- canton_freq |>
+  left_join(forest_zonal, by = "name") |>
+  mutate(
+    is_forest = replace_na(is_forest, 0),
+    forest_pct = (is_forest / total_pixels) * 100
+  )
+
+toc(log = TRUE)
+
+```
+
+### Visualizations
+```{r}
+# Merge results back to the vector and create a pure numeric raster
+cantons_v_merged <- merge(cantons_v, cantons_result, by = "name")
+pct_raster_terra <- rasterize(cantons_v_merged, r_template, field = "forest_pct")
+
+# Convert the continuous raster to a dataframe for ggplot
+pct_raster_df_terra <- as.data.frame(pct_raster_terra, xy = TRUE, na.rm = TRUE)
+colnames(pct_raster_df_terra)[3] <- "forest_pct" # Ensure the column is named correctly
+
+# Define breaks for the colorbar
+rng_terra <- range(pct_raster_df_terra$forest_pct, na.rm = TRUE)
+breaks_vec_terra <- seq(from = floor(rng_terra[1]/5)*5, to = ceiling(rng_terra[2]/5)*5, by = 5)
+
+# Plot
+ggplot(data = pct_raster_df_terra) +
+  geom_raster(aes(x = x, y = y, fill = forest_pct)) +
+  coord_equal() + 
+  scale_fill_distiller(
+    name = "Forest Cover (%)",
+    palette = "Greens",
+    direction = 1,
+    breaks = breaks_vec_terra, 
+    guide = guide_colorbar(
+      barheight = unit(4, "cm"), 
+      barwidth = unit(0.5, "cm"), 
+      frame.colour = "black",     
+      ticks.colour = "black"
+    )
+  ) +
+  theme_void() + 
+  theme(
+    legend.position = "right",
+    plot.title = element_text(face = "bold", margin = margin(b = 5, t = 10)),
+    plot.subtitle = element_text(margin = margin(b = 15))
+  ) +
+  labs(
+    title = "Forest Cover Percentage by Swiss Canton (Terra Approach)",
+    subtitle = "Data sources: swissTLM3D and swissboundaries3d"
+  )
+```
+
+```{r}
+## Barplot
+
+cantons_result |>
+  ggplot(aes(x = reorder(name, -forest_pct), y = forest_pct)) +
+  geom_col(fill = "#3b528b", width = 0.8) +
+  # Add text labels on top of bars for precise reading
+  geom_text(aes(label = round(forest_pct, 1)), vjust = -0.5, size = 3) +
+  # Adjust y-axis scale to fit labels
+  scale_y_continuous(expand = expansion(mult = c(0, 0.1))) +
+  theme_minimal() +
+  # Rotate x-axis labels to prevent overlapping and remove vertical axis lines
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor.x = element_blank()
+  ) +
+  labs(
+    title = "Swiss Cantons Ranked by Forest Cover Percentage (Terra Approach)",
+    x = "", 
+    y = "Forest Cover (%)"
+  )
+```
+### Discussion
+The raster based approach to this analysis seems to be much faster than both vector based approaches from the vector-deepdive. The rasterization step is computationally intensive, but once the data is in raster format, the zonal statistics are very efficient. The results are generally the same as the vector based approach, just very few percentage values are slightly different (by ~ 0.1 percentage points). This is likely due to the fact that rasterization involves some generalization and approximation, especially at the boundaries of the cantons and forest areas. Therefore for such a task, it makes more sense to use a raster based approach.
+
+
+
+## Task 2  
+1. Redo Task 1 from Vector Deepdive. However, this time use gdal from the command line to the processing. Note that you can use bash commands in quarto, you just have to set the language to {bash} in the code chunk and the engine to knitr in the YAML header.  
+2. Again, use the R package tictoc to measure the execute time of each step in the process. To measure the execution time of bash commands, you can use the approach shown below (which is a bit of a workaround since tictoc was made for R, not Bash commands).  
+3. Compare the execution times of all approaches (sf, duckdb, terra, gdal). How do they differ?  
+
+
+```{r}
+# Start measurement
+tic("Analysis with gdal")
+
+```
+
+```{bash}
+# Rasterize cantons 
+gdal_rasterize -l tlm_kantonsgebiet -a kantonsnummer -tr 100 100 -tap -a_nodata 0 data/swissBOUNDARIES3D_1_5_LV95_LN02.gpkg cantons_gdal.tif
+
+# Rasterize forests 
+gdal_rasterize -l tlm_bb_bodenbedeckung -where "objektart IN ('Wald', 'Gebueschwald', 'Wald offen')" -burn 1 -tr 100 100 -tap -a_nodata 0 data/SWISSTLM3D_2025.gpkg forests_gdal.tif
+```
+
+
+```{r}
+# Load the GDAL-generated rasters
+cantons_r <- rast("cantons_gdal.tif")
+forests_r <- rast("forests_gdal.tif")
+
+# Ensure exact extent match
+forests_r <- extend(forests_r, cantons_r)
+forests_r <- crop(forests_r, cantons_r)
+
+# Generate the lookup table
+canton_lookup <- vect("data/swissBOUNDARIES3D_1_5_LV95_LN02.gpkg", layer = "tlm_kantonsgebiet") |>
+  as.data.frame() |>
+  select(kantonsnummer, name) |>  
+  distinct()
+
+# Count total pixels per canton
+canton_freq <- freq(cantons_r) |> 
+  rename(kantonsnummer = value, total_pixels = count) |> 
+  select(kantonsnummer, total_pixels) 
+
+# Sum the forest pixels per canton
+forest_zonal <- zonal(forests_r, cantons_r, fun = "sum", na.rm = TRUE) |>
+  rename(kantonsnummer = 1, is_forest = 2) 
+
+# Join everything together
+cantons_result_gdal <- canton_freq |>
+  left_join(forest_zonal, by = "kantonsnummer") |> 
+  left_join(canton_lookup, by = "kantonsnummer") |> 
+  filter(kantonsnummer != 0, !is.na(name)) |> # Drop background 0s and NAs
+  mutate(
+    is_forest = replace_na(is_forest, 0),
+    forest_pct = (is_forest / total_pixels) * 100
+  )
+
+# Stop the stats timer
+toc(log = TRUE)
+
+# View full log
+tic.log()
+```
+
+
+### Visualizations
+```{r}
+## Choropleth map
+# Create the continuous raster by substituting the canton numbers with the percentages
+pct_raster <- subst(cantons_r, from = cantons_result_gdal$kantonsnummer, to = cantons_result_gdal$forest_pct)
+
+# Convert to a dataframe for ggplot
+pct_raster_df <- as.data.frame(pct_raster, xy = TRUE, na.rm = TRUE)
+colnames(pct_raster_df)[3] <- "forest_pct"
+
+# Define breaks for the colorbar
+rng <- range(pct_raster_df$forest_pct, na.rm = TRUE)
+breaks_vec <- seq(from = floor(rng[1]/5)*5, to = ceiling(rng[2]/5)*5, by = 5)
+
+# Plot the raster dataframe using ggplot
+ggplot(data = pct_raster_df) +
+  geom_raster(aes(x = x, y = y, fill = forest_pct)) +
+  coord_equal() + 
+  scale_fill_distiller(
+    name = "Forest Cover (%)",
+    palette = "Greens",
+    direction = 1,
+    breaks = breaks_vec, 
+    guide = guide_colorbar(
+      barheight = unit(4, "cm"), 
+      barwidth = unit(0.5, "cm"), 
+      frame.colour = "black",     
+      ticks.colour = "black"
+    )
+  ) +
+  theme_void() + 
+  theme(
+    legend.position = "right",
+    plot.title = element_text(face = "bold", margin = margin(b = 5, t = 10)),
+    plot.subtitle = element_text(margin = margin(b = 15))
+  ) +
+  labs(
+    title = "Forest Cover Percentage by Swiss Canton (GDAL Approach)",
+    subtitle = "Data sources: swissTLM3D and swissboundaries3d"
+  )
+
+
+
+## Barplot
+cantons_result_gdal |>
+  filter(!is.na(name)) |> 
+  ggplot(aes(x = reorder(name, -forest_pct), y = forest_pct)) +
+  geom_col(fill = "#3b528b", width = 0.8) +
+  geom_text(aes(label = round(forest_pct, 1)), vjust = -0.5, size = 3) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.1))) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor.x = element_blank()
+  ) +
+  labs(
+    title = "Swiss Cantons Ranked by Forest Cover Percentage (GDAL Approach)",
+    x = "", 
+    y = "Forest Cover (%)"
+  )
+```
+
+### Discussion
+I must admit that I am unsure whether my code solves the tasks as intended, although I got the same results as for the vector deep dive. I encountered many time-consuming issues with the bash chunks and GDAL and therefore had stitch together my code from various trials and AI help, so I am also unsure if the time measurements are actually correct and comparable to the other approaches.  
+
+Surprisingly, the GDAL approach is slower than the raster-based approach with terra. I expected GDAL to be the fastest, however it turns out the rasterization step with GDAL was actually quite time consuming compared to the rasterization with terra. Maybe this is because with my terra approach I just load the data in my RAM and compute the rasterization there, while the GDAL approach had to read the data from the disk and safe the rasterized version on the disk again. 
+The final results are basically the same, although some percentage values seem to differ by 0.1 percentage points, which is likely due to small differences in how the rasterization is done between GDAL and terra or maybe some small rounding differences. Still, GDAL was much faster than the two vector based approaches from the vector-deepdive. Overall, for this specific task, the raster-based approach with terra seems to be the most efficient and straightforward way to calculate the percentage of forest cover per canton.   
+
+
+## Use of AI
+As mentioned above I ran into multiple issues, especially in task 2. I therefore used quite a lot of AI assistance to fix these problems, mainly Gemini and at one point also the chat function of Copilot in VSC. Most of the issues were technical errors with the bash chunks or GDAL, and I don't fully understand how I / AI was able to fix them. But now that the code is running without errors, I think I understand the general logic behind the GDAL commands and how we can use Terra, as well as the differences between the different approaches.
